@@ -6,27 +6,77 @@
 <title>Software Factory</title>
 <style>
   :root {
-    --bg: #f6f7f9; --panel: #fff; --ink: #1d2330; --muted: #6b7280; --line: #e5e7eb;
-    --pass: #16a34a; --pass-bg: #dcfce7; --chg: #dc2626; --chg-bg: #fee2e2;
-    --pend: #9ca3af; --pend-bg: #f3f4f6; --human: #d97706; --human-bg: #fef3c7; --accent: #4f46e5;
+    --bg: #f4f5f8; --panel: #fff; --col: #eceef3; --ink: #1d2330; --muted: #6b7280; --line: #e3e6ec;
+    --pass: #15803d; --pass-bg: #dcfce7; --chg: #dc2626; --chg-bg: #fee2e2;
+    --pend: #6b7280; --pend-bg: #f1f2f5; --human: #b45309; --human-bg: #fef3c7; --accent: #4f46e5;
+    --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+    --p-wait: #94a3b8; --p-plan: #8b5cf6; --p-build: #3b82f6; --p-ux: #14b8a6; --p-ship: #22c55e; --p-human: #f59e0b; --p-done: #9ca3af;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1218; --panel: #181c25; --col: #131720; --ink: #e5e7eb; --muted: #9aa3b2; --line: #2a303c;
+      --pass: #4ade80; --pass-bg: #14301f; --chg: #f87171; --chg-bg: #3b1717;
+      --pend: #9aa3b2; --pend-bg: #232836; --human: #fbbf24; --human-bg: #33270f; --accent: #818cf8;
+      --shadow: 0 1px 2px rgba(0,0,0,.4);
+    }
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
-  header { display: flex; align-items: baseline; gap: 12px; padding: 16px 24px; border-bottom: 1px solid var(--line); background: var(--panel); }
-  header h1 { font-size: 16px; margin: 0; }
-  header .meta { color: var(--muted); font-size: 12px; margin-left: auto; }
-  .board { display: grid; grid-template-columns: repeat(11, minmax(190px, 1fr)); gap: 12px; padding: 16px 24px; overflow-x: auto; }
-  .col { background: #eef0f3; border-radius: 10px; padding: 10px; min-height: 60vh; }
-  .col.human { background: var(--human-bg); outline: 2px solid var(--human); }
-  .col h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 2px 4px 10px; display: flex; justify-content: space-between; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); display: flex; flex-direction: column; overflow: hidden; }
+
+  /* Top bar */
+  header { display: flex; align-items: center; gap: 16px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  header h1 .logo { width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(135deg, var(--accent), var(--p-ux)); }
+  .stats { display: flex; gap: 6px; flex-wrap: wrap; }
+  .stat { background: var(--pend-bg); border-radius: 8px; padding: 3px 10px; display: flex; flex-direction: column; min-width: 64px; }
+  .stat b { font-size: 14px; } .stat span { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .stat.alert { background: var(--human-bg); } .stat.alert b { color: var(--human); }
+  .tools { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .tools input[type=search] { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 6px 10px; width: 200px; font: inherit; }
+  .tools label { color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap; }
+  .live { color: var(--muted); font-size: 11px; display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--pass); }
+  .live.stale::before { background: var(--chg); }
+
+  /* Pipeline overview: every stage on one line */
+  .pipeline { display: flex; gap: 4px; padding: 8px 20px; background: var(--panel); border-bottom: 1px solid var(--line); overflow-x: auto; }
+  .step { --c: var(--p-wait); flex: 1 0 auto; display: flex; align-items: center; gap: 6px; border: 0; border-top: 3px solid var(--c); background: var(--pend-bg); color: var(--ink); border-radius: 4px 4px 6px 6px; padding: 4px 8px; font: inherit; font-size: 11px; cursor: pointer; white-space: nowrap; }
+  .step .c { margin-left: auto; font-weight: 700; }
+  .step.zero { opacity: .5; }
+  .step.shut { background: transparent; box-shadow: inset 0 0 0 1px var(--line); border-top-style: dashed; }
+  .step:hover { filter: brightness(.96); }
+
+  .err { color: var(--chg); padding: 10px 20px; }
+  .halt { background: var(--chg-bg); color: var(--chg); font-weight: 600; padding: 8px 20px; border-bottom: 1px solid var(--chg); }
+
+  /* Board: fills the rest of the screen; columns scroll on their own */
+  .board { flex: 1; min-height: 0; display: flex; gap: 10px; padding: 12px 20px 16px; overflow-x: auto; overflow-y: hidden; align-items: stretch; }
+  .col { --c: var(--p-wait); flex: 0 0 272px; display: flex; flex-direction: column; min-height: 0; background: var(--col); border-radius: 10px; border-top: 3px solid var(--c); scroll-margin: 20px; }
+  .col.human { background: var(--human-bg); box-shadow: inset 0 0 0 1px var(--human); }
+  .col h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0; padding: 10px 12px 8px; display: flex; align-items: center; gap: 6px; }
+  .col h2 .n { margin-left: auto; background: var(--panel); color: var(--ink); border-radius: 999px; padding: 0 8px; font-size: 11px; }
   .col.human h2 { color: var(--human); }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 8px; cursor: pointer; transition: box-shadow .15s; }
-  .card:hover, .card:focus { box-shadow: 0 2px 8px rgba(0,0,0,.08); outline: none; }
-  .card.active { border-color: var(--accent); }
-  .card.human { border-left: 4px solid var(--human); }
-  .card .id { font: 600 12px ui-monospace, monospace; }
-  .card .title { margin: 2px 0 6px; }
-  .card .sub { color: var(--muted); font-size: 11px; }
+  .col .list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 8px; scrollbar-width: thin; }
+  .col.collapsed { flex-basis: 40px; cursor: pointer; }
+  .col.collapsed h2 { writing-mode: vertical-rl; padding: 12px 0; align-self: center; }
+  .col.collapsed h2 .n { margin: 8px 0 0; padding: 6px 0; }
+  .col.collapsed .list { display: none; }
+  .col.flash { animation: flash 1s; }
+  @keyframes flash { 0% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+
+  /* Phase colours */
+  [data-phase=plan] { --c: var(--p-plan); } [data-phase=build] { --c: var(--p-build); } [data-phase=ux] { --c: var(--p-ux); }
+  [data-phase=ship] { --c: var(--p-ship); } [data-phase=human] { --c: var(--p-human); } [data-phase=done] { --c: var(--p-done); }
+
+  /* Cards */
+  .card { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--c, var(--line)); border-radius: 8px; padding: 9px 10px; margin-bottom: 8px; cursor: pointer; box-shadow: var(--shadow); transition: transform .12s, box-shadow .12s; }
+  .card:hover, .card:focus-visible { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(16,24,40,.12); outline: none; }
+  .card.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+  .card.human { border-left-color: var(--human); }
+  .card .id { font: 600 12px ui-monospace, monospace; display: flex; align-items: center; gap: 6px; }
+  .card .title { margin: 3px 0 5px; font-weight: 500; }
+  .card .sub { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
   .card .note { color: var(--human); font-size: 12px; margin-top: 6px; }
   .round { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 6px; }
   .round .n { font-size: 10px; color: var(--muted); width: 20px; }
@@ -36,39 +86,46 @@
   .chip.SKIPPED { opacity: .55; }
   .badge { font-size: 10px; padding: 1px 6px; border-radius: 4px; font-weight: 600; }
   .card a { color: var(--accent); text-decoration: none; }
-  .card a:hover { text-decoration: underline; }
+  .card a:hover, aside .top a:hover { text-decoration: underline; }
+  aside .top a { color: var(--accent); text-decoration: none; }
   .badge.APPROVE { background: var(--pass-bg); color: var(--pass); }
   .badge.ESCALATE { background: var(--human-bg); color: var(--human); }
   .empty { color: var(--muted); font-size: 12px; text-align: center; padding: 12px 0; }
-  aside { position: fixed; top: 0; right: 0; width: min(640px, 100vw); height: 100vh; background: var(--panel); border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgba(0,0,0,.06); transform: translateX(100%); transition: transform .2s; display: flex; flex-direction: column; }
+  .card .risk { color: var(--human); font-size: 11px; margin-top: 4px; }
+  .chip.FAILED { background: var(--chg-bg); color: var(--chg); }
+  .chip.flaky { background: var(--human-bg); color: var(--human); }
+
+  /* Side panel */
+  aside { position: fixed; top: 0; right: 0; width: min(680px, 100vw); height: 100vh; background: var(--panel); border-left: 1px solid var(--line); box-shadow: -12px 0 32px rgba(0,0,0,.12); transform: translateX(100%); transition: transform .2s; display: flex; flex-direction: column; z-index: 10; }
   aside.open { transform: none; }
   aside .top { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
   aside .top b { font-family: ui-monospace, monospace; }
-  aside .top button { margin-left: auto; border: 0; background: none; font-size: 20px; cursor: pointer; color: var(--muted); }
-  .tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
-  .tabs button { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 3px 8px; font-size: 12px; cursor: pointer; }
-  .tabs button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  aside .top button { margin-left: auto; border: 0; background: none; font-size: 22px; cursor: pointer; color: var(--muted); }
+  .tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 16px; border-bottom: 1px solid var(--line); max-height: 30vh; overflow-y: auto; }
+  .tabs button { border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 6px; padding: 3px 8px; font-size: 12px; cursor: pointer; }
+  .tabs button.on { background: var(--ink); color: var(--panel); border-color: var(--ink); }
   .doc { padding: 16px 20px; overflow: auto; flex: 1; }
   .doc h1, .doc h2, .doc h3 { margin: 1em 0 .4em; line-height: 1.25; }
   .doc h1 { font-size: 18px; } .doc h2 { font-size: 15px; } .doc h3 { font-size: 14px; }
-  .doc pre { background: #f6f8fa; padding: 10px; border-radius: 6px; overflow: auto; font-size: 12px; }
-  .doc code { font-family: ui-monospace, monospace; font-size: 12px; background: #f3f4f6; padding: 0 3px; border-radius: 3px; }
+  .doc pre { background: var(--pend-bg); padding: 10px; border-radius: 6px; overflow: auto; font-size: 12px; }
+  .doc code { font-family: ui-monospace, monospace; font-size: 12px; background: var(--pend-bg); padding: 0 3px; border-radius: 3px; }
   .doc pre code { background: none; padding: 0; }
   .doc .v-PASS, .doc .v-APPROVE { color: var(--pass); font-weight: 700; }
   .doc .v-CHANGES { color: var(--chg); font-weight: 700; }
   .doc .v-ESCALATE { color: var(--human); font-weight: 700; }
-  .err { color: var(--chg); padding: 16px 24px; }
-  .halt { background: var(--chg-bg); color: var(--chg); font-weight: 600; padding: 10px 24px; border-bottom: 1px solid var(--chg); }
-  .card .risk { color: var(--human); font-size: 11px; margin-top: 4px; }
-  .chip.FAILED { background: var(--chg-bg); color: var(--chg); }
-  .chip.flaky { background: var(--human-bg); color: var(--human); }
 </style>
 </head>
 <body>
 <header>
-  <h1>Software Factory</h1>
-  <span class="meta" id="meta">loading…</span>
+  <h1><span class="logo"></span>Software Factory</h1>
+  <div class="stats" id="stats"></div>
+  <div class="tools">
+    <input type="search" id="q" placeholder="Filter jobs…" aria-label="Filter jobs by id, title or branch">
+    <label><input type="checkbox" id="showEmpty"> Show empty stages</label>
+    <span class="live" id="meta">loading…</span>
+  </div>
 </header>
+<nav class="pipeline" id="pipeline" aria-label="Stages"></nav>
 <div id="err" class="err" hidden></div>
 <div id="halt" class="halt" hidden></div>
 <main class="board" id="board"></main>
@@ -78,12 +135,19 @@
   <div class="doc" id="doc"></div>
 </aside>
 <script>
+// [key, label, phase] — phase sets the column colour.
 const STAGES = [
-  ["blocked", "Blocked"], ["spec", "Spec"], ["build", "Build"], ["review", "Review"],
-  ["ux-queue", "UX queue"], ["ux-test", "UX test"], ["approve", "Approve"], ["pr-open", "PR open"], ["merged", "Merged"], ["needs-human", "Needs human"], ["closed", "Closed"],
+  ["blocked", "Blocked", "wait"], ["spec", "Spec", "plan"], ["ux-design", "UX design", "plan"], ["ux-design-review", "UX design review (you)", "human"],
+  ["build", "Build", "build"], ["review", "Review", "build"], ["ux-queue", "UX queue", "ux"], ["ux-test", "UX test", "ux"], ["approve", "Approve", "build"],
+  ["pr-open", "PR open", "ship"], ["merged", "Merged", "ship"], ["needs-human", "Needs human", "human"], ["closed", "Closed", "done"],
 ];
+const HUMAN = ["needs-human", "ux-design-review"];
 const REVIEWERS = ["security", "ux", "code", "adversary"];
 let board = { jobs: [] }, metrics = null, openId = null, openFile = null, lastJson = "";
+let query = "", showEmpty = localStorage.getItem("factory.showEmpty") === "1";
+const override = new Map(); // stage -> true (collapsed) / false (open), set by the user
+// Empty stages start collapsed unless "Show empty stages" is on; a click on a stage button overrides that.
+const isCollapsed = (key, n) => override.has(key) ? override.get(key) : !n && !showEmpty;
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -97,10 +161,12 @@ async function poll() {
     try { const m = await fetch("metrics.json?t=" + Date.now()); metrics = m.ok ? (await m.json()).summary : null; } catch { metrics = null; }
     const halt = document.getElementById("halt");
     halt.hidden = !board.halt; halt.textContent = board.halt ? "Halted — no promotions or merges: " + board.halt : "";
-    const pct = v => v == null ? "–" : Math.round(v * 100) + "%";
-    const m = metrics ? ` · merged ${metrics.merged} · avg rounds ${metrics.avgRounds ?? "–"} · first-pass ${pct(metrics.firstPassRate)} · escalated ${pct(metrics.escalationRate)} · flaky ${metrics.flaky}` : "";
-    document.getElementById("meta").textContent = `${board.jobs.length} job(s)${m} · updated ${new Date().toLocaleTimeString()}`;
+    renderStats();
+    const meta = document.getElementById("meta");
+    meta.classList.remove("stale");
+    meta.textContent = `updated ${new Date().toLocaleTimeString()}`;
   } catch (e) {
+    document.getElementById("meta").classList.add("stale");
     const el = document.getElementById("err");
     el.hidden = false;
     el.textContent = "Can't read board.json — serve this folder: cd factory && python3 -m http.server 8000 (" + e.message + ")";
@@ -122,6 +188,10 @@ function ghUrl(kind, n) {
   return /^[\w.-]+\/[\w.-]+$/.test(board.repo || "") && /^\d+$/.test(String(n)) ? `https://github.com/${board.repo}/${kind}/${n}` : "";
 }
 
+// The job id links to its GitHub issue when the board knows one.
+const issueUrl = j => j.issue ? j.issueUrl || ghUrl("issues", j.issue) : "";
+const idLink = j => link(issueUrl(j), j.id);
+
 function links(j) {
   const parts = [];
   if (j.issue) parts.push(link(j.issueUrl || ghUrl("issues", j.issue), `#${j.issue}`));
@@ -129,14 +199,32 @@ function links(j) {
   return parts.join(" · ");
 }
 
+// Design state of a UI job: none / in progress / waiting for you / approved / waived.
+function uxDesignChip(j) {
+  if (j.uxDesignNeed === "waived") return `<div class="round"><span class="chip" title="design waived by a human">design waived</span></div>`;
+  if (j.uxDesignNeed !== "yes" && !j.uxDesignSystem) return "";
+  const d = j.uxDesignRound ? ` R${esc(j.uxDesignRound)}` : "";
+  const [cls, text] = j.uxDesignApproval ? ["PASS", "approved"]
+    : j.stage === "ux-design-review" ? ["CHANGES", "waiting for your review"]
+    : j.stage === "ux-design" ? ["", "designing"] : ["", "needed"];
+  const ds = j.uxDesignSystem ? " · UX design system" : "";
+  const scr = (j.screens || []).length ? ` · ${j.screens.map(esc).join(", ")}` : "";
+  // The ticket's Claude artifact when it has one; else the local mockup file.
+  const art = j.uxDesignArtifact && j.uxDesignArtifact.url;
+  const mock = art ? ` · ${link(art, "design artifact")}`
+    : j.uxDesignRound ? ` · <a href="jobs/${encodeURIComponent(j.id)}/ux-design.html" target="_blank" rel="noopener" onclick="event.stopPropagation()">mockup</a>` : "";
+  return `<div class="round"><span class="chip ${cls}" title="UX design${d}: ${text}">UX design${d}: ${text}</span><span class="sub">${ds}${scr}${mock}</span></div>`;
+}
+
 function card(j) {
   const rounds = (j.rounds && j.rounds.length) ? j.rounds
     : (j.reviews ? [{ n: j.round || 1, reviews: j.reviews }] : []);
-  const human = j.stage === "needs-human";
+  const human = j.stage === "needs-human" || j.stage === "ux-design-review";
   return `<div class="card ${human ? "human" : ""} ${openId === j.id ? "active" : ""}" tabindex="0" data-id="${esc(j.id)}">
-    <div class="id">${esc(j.id)} ${j.decision ? `<span class="badge ${esc(j.decision)}">${esc(j.decision)}</span>` : ""}</div>
+    <div class="id">${idLink(j)} ${j.decision ? `<span class="badge ${esc(j.decision)}">${esc(j.decision)}</span>` : ""}</div>
     <div class="title">${esc(j.title || "")}</div>
     <div class="sub">${esc(j.branch || "")}${j.round ? ` · round ${j.round}` : ""}</div>
+    ${uxDesignChip(j)}
     <div class="sub">${links(j)}${j.base && j.base !== "main" ? ` · stacked on ${esc(j.base)}` : ""}${(j.blockedBy || []).length ? ` · blocked by ${j.blockedBy.map(esc).join(", ")}` : ""}</div>
     ${rounds.map(r => `<div class="round"><span class="n" title="${esc(r.mode || "full")} review at ${esc((r.sha || "").slice(0, 10))}">R${esc(r.n)}${r.mode === "delta" ? "Δ" : ""}</span>${r.tests === "FAILED" ? `<span class="chip FAILED" title="tests red — reviewers not run">tests</span>` : ""}${chips(r.reviews)}${r.uxTest ? `<span class="chip ${esc(r.uxTest)}" title="ux-test: ${esc(r.uxTest)}">ux-test</span>` : ""}${r.ci && r.ci !== "none" ? `<span class="chip ${esc(r.ci)}" title="CI: ${esc(r.ci)}${r.ciReason ? " — " + esc(r.ciReason) : ""}">ci</span>` : ""}</div>`).join("")}
     ${(j.risk || []).length ? `<div class="risk" title="${esc(j.risk.join(", "))}">risk paths: ${j.risk.length} file(s) — human approval</div>` : ""}
@@ -144,23 +232,69 @@ function card(j) {
   </div>`;
 }
 
+function renderStats() {
+  const pct = v => v == null ? "–" : Math.round(v * 100) + "%";
+  const waiting = board.jobs.filter(j => HUMAN.includes(j.stage)).length;
+  const s = [[board.jobs.length, "jobs"], [waiting, "needs you", waiting > 0]];
+  if (metrics) {
+    s.push([metrics.merged, "merged"], [metrics.avgRounds ?? "–", "avg rounds"], [pct(metrics.firstPassRate), "first-pass"],
+      [pct(metrics.escalationRate), "escalated"], [metrics.flaky, "flaky"]);
+    if (metrics.avgUxDesignWaitMin != null) s.push([metrics.avgUxDesignWaitMin + "m", "design wait"]);
+  }
+  document.getElementById("stats").innerHTML = s.map(([v, l, alert]) =>
+    `<div class="stat ${alert ? "alert" : ""}"><b>${esc(v)}</b><span>${l}</span></div>`).join("");
+}
+
+const matches = j => !query || [j.id, j.title, j.branch].some(v => String(v || "").toLowerCase().includes(query));
+
 function render() {
-  document.getElementById("board").innerHTML = STAGES.map(([key, label]) => {
-    const jobs = board.jobs.filter(j => j.stage === key);
-    return `<section class="col ${key === "needs-human" ? "human" : ""}">
-      <h2><span>${label}</span><span>${jobs.length}</span></h2>
-      ${jobs.map(card).join("") || `<div class="empty">—</div>`}
+  const boardEl = document.getElementById("board");
+  // Keep each column's scroll position across the 2-second refresh.
+  const scroll = {};
+  boardEl.querySelectorAll(".col").forEach(c => { scroll[c.dataset.stage] = c.querySelector(".list").scrollTop; });
+  const jobsIn = key => board.jobs.filter(j => j.stage === key && matches(j));
+
+  document.getElementById("pipeline").innerHTML = STAGES.map(([key, label, phase]) => {
+    const n = jobsIn(key).length, shut = isCollapsed(key, n);
+    return `<button class="step ${n ? "" : "zero"} ${shut ? "shut" : ""}" aria-pressed="${!shut}" data-phase="${phase}" data-stage="${key}" title="${shut ? "Show" : "Hide"} ${esc(label)}">${esc(label)}<span class="c">${n}</span></button>`;
+  }).join("");
+
+  boardEl.innerHTML = STAGES.map(([key, label, phase]) => {
+    const jobs = jobsIn(key);
+    const collapsed = isCollapsed(key, jobs.length);
+    return `<section class="col ${HUMAN.includes(key) ? "human" : ""} ${collapsed ? "collapsed" : ""}" data-phase="${phase}" data-stage="${key}" ${collapsed ? `title="Show ${esc(label)}"` : ""}>
+      <h2><span>${esc(label)}</span><span class="n">${jobs.length}</span></h2>
+      <div class="list">${jobs.map(card).join("") || `<div class="empty">No jobs</div>`}</div>
     </section>`;
   }).join("");
+
+  boardEl.querySelectorAll(".col").forEach(c => {
+    c.querySelector(".list").scrollTop = scroll[c.dataset.stage] || 0;
+    if (c.classList.contains("collapsed")) c.onclick = () => { override.set(c.dataset.stage, false); render(); };
+  });
+  document.querySelectorAll("#pipeline .step").forEach(b => b.onclick = () => {
+    const key = b.dataset.stage, open = b.classList.contains("shut");
+    override.set(key, !open); render();
+    if (!open) return;
+    const col = boardEl.querySelector(`.col[data-stage="${key}"]`);
+    col.scrollIntoView({ behavior: "smooth", inline: "start", block: "nearest" });
+    col.classList.add("flash");
+  });
   document.querySelectorAll(".card").forEach(el => {
     el.onclick = () => openPanel(el.dataset.id);
     el.onkeydown = e => { if (e.key === "Enter") openPanel(el.dataset.id); };
   });
 }
 
+document.getElementById("q").oninput = e => { query = e.target.value.trim().toLowerCase(); render(); };
+const showEmptyBox = document.getElementById("showEmpty");
+showEmptyBox.checked = showEmpty;
+showEmptyBox.onchange = () => { showEmpty = showEmptyBox.checked; localStorage.setItem("factory.showEmpty", showEmpty ? "1" : "0"); override.clear(); render(); };
+
 function filesFor(j) {
   const base = `jobs/${j.id}/`;
-  const f = [["spec", base + "spec.md"], ["build", base + "build.md"]];
+  const f = [["spec", base + "spec.md"], ["ux-design", base + "ux-design.md"], ["UX design system", base + "ux-design-system.md"], ["build", base + "build.md"]];
+  for (let i = 1; i <= (j.uxDesignRound || 0); i++) f.push([`D${i} feedback`, `${base}ux-design/feedback-${i}.md`]);
   const n = Math.max(j.round || 0, ...(j.rounds || []).map(r => r.n), 0);
   for (let i = 1; i <= n; i++) {
     f.push([`R${i} human`, `${base}round-${i}/human-note.md`]);
@@ -182,7 +316,7 @@ async function openPanel(id) {
 async function refreshPanel() {
   const j = board.jobs.find(x => x.id === openId);
   if (!j) return;
-  document.getElementById("p-id").textContent = j.id;
+  document.getElementById("p-id").innerHTML = idLink(j);
   document.getElementById("p-title").textContent = j.title || "";
   const found = [];
   await Promise.all(filesFor(j).map(async ([label, path], i) => {
