@@ -133,6 +133,7 @@ in **Design review** without holding a parallel slot. You answer with
 /software-factory:factory plan "Todo app with tags"  # grill → ADRs → epic + ticket issues, then run
 /software-factory:factory run                        # run every ready ticket in parallel (next = one)
 /software-factory:factory "Add rate limiting"        # grill, then run one feature directly
+/software-factory:factory issue 57                   # import existing issue #57; keeps its text, appends the spec
 /software-factory:factory approve 42-rate-limiting    # job id = <issue number>-<slug>
 /software-factory:factory ux-design-approve 43-settings  # approve a UI job's design
 /software-factory:factory ux-design-rework 43-settings "denser table, keep filters visible"

@@ -1,7 +1,7 @@
 ---
 name: factory
-description: Run the software factory — grill the user, write specs as GitHub issues with dependencies, design UI tickets for human approval first, build independent tickets in parallel, review, and merge only through PRs (flagged for a human when in doubt). Use for "/factory <feature>", "/factory plan <epic>", "/factory run", "/factory approve <id>", "/factory rework <id> <note>", "/factory ux-design-approve <id>", "/factory ux-design-rework <id> <notes>", "/factory ux-design-waive <id> <reason>", "/factory setup".
-argument-hint: "<feature> | plan <epic> | run | next | approve <job-id> | rework <job-id> <note> | ux-design-approve <job-id> | ux-design-rework <job-id> <notes> | ux-design-waive <job-id> <reason> | unlock | setup"
+description: Run the software factory — grill the user, write specs as GitHub issues with dependencies, design UI tickets for human approval first, build independent tickets in parallel, review, and merge only through PRs (flagged for a human when in doubt). Use for "/factory <feature>", "/factory plan <epic>", "/factory issue <N>", "/factory run", "/factory approve <id>", "/factory rework <id> <note>", "/factory ux-design-approve <id>", "/factory ux-design-rework <id> <notes>", "/factory ux-design-waive <id> <reason>", "/factory setup".
+argument-hint: "<feature> | plan <epic> | issue <N> | run | next | approve <job-id> | rework <job-id> <note> | ux-design-approve <job-id> | ux-design-rework <job-id> <notes> | ux-design-waive <job-id> <reason> | unlock | setup"
 disable-model-invocation: true
 ---
 
@@ -89,7 +89,7 @@ backtick, `$` and newline removed first. Never paste it inside double quotes.
 
 | Command | Use |
 | --- | --- |
-| `F add --id <issue>-<slug> --title … --issue N [--epic E --epic-base <sha> --plan <slug> --ticket T3 --blocked-by a,b]` | new job, stage `blocked` |
+| `F add --id <issue>-<slug> --title … --issue N [--epic E --epic-base <sha> --plan <slug> --ticket T3 --blocked-by a,b --imported]` | new job, stage `blocked` (`--imported` = job made from an existing issue by `/factory issue`; refused while the issue has a live job) |
 | `F ready --max-parallel N` | per blocked job: `start` / `stack` (+base) / `wait` (+why) |
 | `F transition <id> <stage> [--note …] [--external]` | move a job; `needs-human` needs `--note`; `--external` = a human merged/closed it on GitHub |
 | `F round-start <id> --sha <PR head> [--mode full]` | open review round N+1 pinned to a commit (stage → `review`); prints `full` or `delta` |
@@ -378,6 +378,37 @@ finds `factory/plans/<slug>/decisions.md`). If the grilling showed it changes UI
 `needs-ux-design` label and `F set <id> uxDesignNeed=yes`. Then run `run`: the Spec step replaces
 the issue body with spec.md. No epic, no dependencies.
 
+### `issue <N>` — import an existing GitHub issue
+
+Use an issue that already exists as the job's issue. Create no new issue. Keep every word the
+human wrote on it.
+
+1. Ensure setup. Read the issue: `gh issue view <N> --json number,title,body,state,labels,comments,url`.
+2. **Refuse** when the issue is closed, or `F show` already has a live job (not `merged`/`closed`)
+   with issue `<N>`: point the user to `run` / `rework`. (`F add` refuses that case too.)
+3. **Ask, then go on.** If the issue has the `in-progress` label or a linked open PR
+   (`gh pr list --state open --search "#<N>"`, plus the issue's closing PR references), tell the
+   user what you found. Ask (AskUserQuestion): proceed / cancel. On proceed, the factory makes its
+   own branch and PR. It never touches the existing PR.
+4. Job id `<id>` = `<N>-<slug>`, slug = kebab of the issue title (≤4 words). If `F show` already
+   has that id (an old `merged`/`closed` job of this issue), add `-r2`, `-r3`, … until it is free.
+   The plan dir is the whole job id, `factory/plans/<id>/`, so two issues with the same title never
+   share a decisions.md, and the docs branch is `factory/docs-<id>`.
+5. Dependencies, before any grilling: read the issue's native "blocked by" links. Blockers that are
+   board jobs go to `--blocked-by`. An open blocker that is not a board job → tell the user and
+   ask: wait for it (stop here; nothing is labelled or written) / ignore it.
+6. Run **Grill**, seeded from the issue, with `<id>` as its slug. Before the first question, write
+   `factory/plans/<id>/decisions.md` with `Source: #<N>` and the issue's own statements and
+   acceptance criteria (body and comments) as draft decisions. Ask only what the issue, its
+   comments and the code leave open: a complete issue gets one short confirmation round; an empty
+   or one-line body gets a full grill. The docs-PR rule of Grill applies unchanged.
+7. Labels, only now: `gh issue edit <N> --add-label factory,in-progress`. If the grilling showed it
+   changes UI, add `needs-ux-design`.
+8. `F add --id <id> --title '<issue title>' --issue <N> --plan <id> --imported [--blocked-by …]`
+   (the title is free text: quote it as the **F** rules say). For a UI change, `F set <id>
+   uxDesignNeed=yes`. Then run `run`. The Spec step appends the spec to the issue body; it never
+   replaces the human's text.
+
 ### `run` (alias `next`) — the scheduler
 
 **Run lock first.** `F lock run acquire --owner "<session label you pick once, e.g. run-<ISO time>>"`.
@@ -410,13 +441,17 @@ Repeat until nothing is runnable or in flight (`next` = at most one new job):
    a single message** so independent tickets truly run in parallel. As each agent returns,
    advance only that job; others keep going. Each job's steps:
 
-   **Spec.** (stage `spec`, set by Promote.) Write the issue body to `factory/jobs/<id>/ticket.md`. Spawn
+   **Spec.** (stage `spec`, set by Promote.) Write the issue body, without the factory block (the text from `<!-- factory:spec:start -->` to `<!-- factory:spec:end -->`, markers included), to `factory/jobs/<id>/ticket.md`. Spawn
    `spec-writer`: `Job <id>. Decisions: factory/plans/<slug>/decisions.md. Ticket: factory/jobs/<id>/ticket.md (GitHub #<N>). Write factory/jobs/<id>/spec.md.`
    - `OPEN QUESTIONS` in spec.md → pause **that job only**, grill the user on them (append to
      decisions.md, ADR if warranted via a docs PR), re-run the spec-writer.
    - No `## Acceptance Criteria` otherwise → flag.
    - Post spec.md on the issue as a comment starting `<!-- factory:spec -->` (edit the same
-     comment on re-runs). For a single `<feature>` job, also make it the issue body.
+     comment on re-runs). For a single `<feature>` job (not imported), also make it the issue body. For an
+     **imported** job (`F show <id>` has `imported: true`), never replace the body: append
+     spec.md to it inside a block — `<!-- factory:spec:start -->`, `## Factory spec`, spec.md,
+     `<!-- factory:spec:end -->` (an empty body gets just the block). On a re-run,
+     replace only the text between the markers; every byte outside them stays.
    - *Design needed?* Read the issue's labels **now, once** (`gh issue view <N> --json labels`).
      `uxDesignNeed=yes` when spec.md says `UI: yes` **or** the issue has `needs-ux-design`;
      otherwise `no`. `F set <id> uxDesignNeed=<yes|no>` (refused when it would loosen an earlier

@@ -26,6 +26,46 @@ class SkillRulesTest(unittest.TestCase):
         self.assertTrue(used)
         self.assertEqual(used - set(sub), set(), "SKILL.md uses unknown factory.py commands")
 
+    def _issue_section(self):
+        return self.skill.split("### `issue <N>`")[1].split("### `run`")[0]
+
+    def test_issue_command_listed(self):
+        self.assertIn('"/factory issue <N>"', self.skill.split("---")[1])
+
+    def test_issue_command_steps_in_order(self):
+        s = self._issue_section()
+        order = ["gh issue view <N>", "in-progress", "AskUserQuestion", "**Grill**",
+                 "F add --id <id>", "--imported", "run `run`"]
+        idx = [s.index(x) for x in order]
+        self.assertEqual(idx, sorted(idx))
+        self.assertIn("Source: #<N>", s)
+        self.assertIn("blocked by", s)
+
+    def test_issue_ids_and_plan_dirs_never_collide(self):
+        s = self._issue_section()
+        self.assertIn("-r2", s)                          # re-import after a closed/merged job
+        self.assertIn("factory/plans/<id>/decisions.md", s)
+        self.assertIn("--plan <id>", s)
+        self.assertNotIn("factory/plans/<slug>/", s)
+
+    def test_issue_blockers_before_grill_labels_just_before_add(self):
+        s = self._issue_section()
+        idx = [s.index(x) for x in ('"blocked by"', "**Grill**",
+                                    "--add-label factory,in-progress", "F add --id")]
+        self.assertEqual(idx, sorted(idx))
+
+    def test_feature_body_replace_excludes_imported(self):
+        spec = self.skill.split("**Spec.** (stage `spec`")[1].split("*Design needed?*")[0]
+        self.assertIn("For a single `<feature>` job (not imported)", spec)
+
+    def test_imported_body_is_appended_not_replaced(self):
+        spec = self.skill.split("**Spec.** (stage `spec`")[1].split("*Design needed?*")[0]
+        for x in ("<!-- factory:spec:start -->", "<!-- factory:spec:end -->",
+                  "imported", "only the text between the markers"):
+            self.assertIn(x, spec)
+        self.assertIn("ticket.md", spec)
+        self.assertIn("without the factory block", spec)
+
     def test_every_command_documented(self):
         sub = factory.build_parser()._subparsers._group_actions[0].choices
         for name in sub:

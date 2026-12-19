@@ -77,6 +77,23 @@ class AddTest(Base):
         self.assertIn("must start with its issue number", err)
         self.assertEqual(self.run_cli("add", "--id", "Foo", "--title", "t")[0], 1)
 
+    def test_imported_flag_recorded(self):
+        self.ok("add", "--id", "57-fix-login", "--title", "t", "--issue", 57, "--imported")
+        self.assertTrue(self.job("57-fix-login")["imported"])
+        self.add("58-other")
+        self.assertFalse(self.job("58-other")["imported"])
+
+    def test_second_live_job_for_same_issue_refused(self):
+        self.add("57-fix-login")
+        code, _, err = self.run_cli("add", "--id", "57-fix-login-again", "--title", "t", "--issue", 57)
+        self.assertEqual(code, 1)
+        self.assertIn("already has job 57-fix-login", err)
+
+    def test_issue_with_closed_job_can_be_imported_again(self):
+        self.add("57-fix-login")
+        self.ok("transition", "57-fix-login", "closed", "--external")
+        self.ok("add", "--id", "57-fix-login-r2", "--title", "t", "--issue", 57, "--imported")
+
     def test_duplicate_rejected(self):
         self.add()
         self.assertEqual(self.run_cli("add", "--id", "42-rate-limit", "--title", "t")[0], 1)

@@ -328,6 +328,10 @@ def cmd_add(a, d):
         raise Fail(1, "job %s already exists" % a.id)
     if a.issue is not None and not a.id.startswith("%d-" % a.issue):
         raise Fail(1, "id %s must start with its issue number %d" % (a.id, a.issue))
+    live = [j["id"] for j in board["jobs"]
+            if a.issue is not None and j.get("issue") == a.issue and j["stage"] not in TERMINAL]
+    if live:
+        raise Fail(1, "issue #%d already has job %s" % (a.issue, live[0]))
     job = {
         "id": a.id, "title": a.title, "plan": a.plan or "", "ticket": a.ticket or "",
         "issue": a.issue, "epic": a.epic, "epicBase": a.epic_base or "", "pr": None,
@@ -337,6 +341,7 @@ def cmd_add(a, d):
         "decision": None, "humanApproved": False, "noCi": False, "note": "",
         "uxDesignNeed": "", "uxDesignSystem": False, "screens": [], "uxDesignRound": 0,
         "uxDesignApproval": None, "uxDesignArtifact": None,
+        "imported": a.imported,
         "updated": now(),
     }
     board["jobs"].append(job)
@@ -1193,6 +1198,7 @@ def build_parser():
     s.add_argument("--plan")
     s.add_argument("--ticket")
     s.add_argument("--blocked-by", default="")
+    s.add_argument("--imported", action="store_true")
     s.set_defaults(fn=cmd_add)
 
     s = sub.add_parser("transition", help="move a job to a stage (validated)")
